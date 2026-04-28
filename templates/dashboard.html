@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Claude Usage</title>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+<style>
+:root {
+  --bg:      #f5f5f7;
+  --surface: #ffffff;
+  --surf2:   #f0f0f5;
+  --border:  rgba(0,0,0,.08);
+  --text:    #1d1d1f;
+  --text2:   #6e6e73;
+  --text3:   #aeaeb2;
+  --blue:    #0071e3;
+  --green:   #34c759;
+  --orange:  #ff9500;
+  --red:     #ff3b30;
+  --purple:  #af52de;
+  --ring-bg: #e5e5ea;
+  --shadow:  0 2px 12px rgba(0,0,0,.07);
+  --r:       16px;
+  --font:    -apple-system,BlinkMacSystemFont,'SF Pro Display','Segoe UI',sans-serif;
+}
+@media(prefers-color-scheme:dark){
+  :root{
+    --bg:#000; --surface:#1c1c1e; --surf2:#2c2c2e;
+    --border:rgba(255,255,255,.08); --text:#f5f5f7;
+    --text2:rgba(255,255,255,.55); --text3:rgba(255,255,255,.25);
+    --ring-bg:#3a3a3c; --shadow:0 2px 16px rgba(0,0,0,.4);
+  }
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;-webkit-font-smoothing:antialiased}
+
+/* ── Top bar ───────────────── */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  background:rgba(245,245,247,.88);
+  backdrop-filter:blur(20px);-webkit-backdrop-filter:blur(20px);
+  border-bottom:1px solid var(--border);
+  height:52px;padding:0 20px;display:flex;align-items:center;gap:10px;
+}
+@media(prefers-color-scheme:dark){.topbar{background:rgba(0,0,0,.85)}}
+.brand{font-size:15px;font-weight:700;display:flex;align-items:center;gap:7px}
+.pro{font-size:10px;font-weight:700;background:var(--blue);color:#fff;padding:2px 7px;border-radius:20px;letter-spacing:.3px}
+.tabs{display:flex;gap:2px;margin-left:16px}
+.tab-btn{padding:5px 13px;border-radius:8px;font-size:13px;font-weight:500;color:var(--text2);cursor:pointer;border:none;background:transparent;transition:.14s}
+.tab-btn:hover{background:var(--surf2);color:var(--text)}
+.tab-btn.on{background:var(--blue);color:#fff}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px}
+.ldot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:blink 2s infinite}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:.35}}
+.ts{font-size:11px;color:var(--text3)}
+.xbtn{padding:5px 13px;border-radius:8px;font-size:13px;font-weight:500;background:var(--surf2);color:var(--text);border:none;cursor:pointer}
+.xbtn:hover{opacity:.75}
+
+/* ── Page & tabs ───────────── */
+.page{max-width:760px;margin:0 auto;padding:24px 20px}
+.pane{display:none}.pane.on{display:block}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:14px}
+@media(max-width:540px){.g2{grid-template-columns:1fr}}
+.g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:14px}
+@media(max-width:640px){.g3{grid-template-columns:1fr 1fr}}
+.g4{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:14px}
+@media(max-width:660px){.g4{grid-template-columns:1fr 1fr}}
+.mb14{margin-bottom:14px}
+
+/* ── Card ──────────────────── */
+.card{background:var(--surface);border-radius:var(--r);border:1px solid var(--border);padding:22px;box-shadow:var(--shadow)}
+.card-p16{padding:16px 20px}
+
+/* ── Section header ────────── */
+.sec-hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:18px}
+.sec-title{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.sec-sub{font-size:13px;color:var(--text2);margin-top:2px}
+
+/* ═══════════════════════════════════════════════════
+   PLAN LIMITS — vertical ring cards (matches Claude)
+═══════════════════════════════════════════════════ */
+
+/* Big limit card (session / weekly) */
+.lc-title{font-size:13px;font-weight:600;color:var(--text2);margin-bottom:4px}
+.lc-learn{display:inline-block;font-size:11px;color:var(--blue);text-decoration:none;margin-bottom:14px}
+.lc-learn:hover{text-decoration:underline}
+
+/* Ring — centred */
+.ring-area{display:flex;justify-content:center;margin-bottom:14px}
+.rw{position:relative;display:flex;align-items:center;justify-content:center}
+.ring-track{fill:none;stroke:var(--ring-bg);stroke-linecap:round}
+.ring-fill{fill:none;stroke-linecap:round;transition:stroke-dashoffset .6s cubic-bezier(.4,0,.2,1),stroke .3s}
+.ring-inner{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;align-items:center;justify-content:center;
+  pointer-events:none;
+}
+.ri-pct{font-size:24px;font-weight:700;letter-spacing:-.5px;line-height:1}
+.ri-used{font-size:11px;color:var(--text2);margin-top:3px}
+
+/* Footer below ring */
+.lc-footer{text-align:center}
+.lc-resets{font-size:13px;color:var(--text2);margin-bottom:6px}
+.lc-pct-row{display:flex;align-items:baseline;justify-content:center;gap:5px}
+.lc-big-pct{font-size:26px;font-weight:700;letter-spacing:-.5px}
+.lc-used-lbl{font-size:13px;color:var(--text2)}
+.lc-meta{font-size:12px;color:var(--text3);margin-top:4px}
+
+/* Small feature card (Design / routines) */
+.fc-title{font-size:13px;font-weight:600;color:var(--text2);margin-bottom:12px}
+.fc-body{display:flex;align-items:center;gap:14px}
+.fc-info{flex:1}
+.fc-pct{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.fc-used{font-size:12px;color:var(--text2);margin-top:1px}
+.fc-note{font-size:12px;color:var(--text3);margin-top:6px}
+
+/* Small ring */
+.rw-sm{position:relative;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.ri-pct-sm{font-size:13px;font-weight:700}
+
+/* Routine rows */
+.rt-row{display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border)}
+.rt-row:last-child{border:none}
+.rt-label{font-size:14px}
+.rt-count{font-size:14px;font-weight:600;color:var(--text2)}
+.rt-empty{font-size:12px;color:var(--text3);margin-top:6px}
+
+/* Spend card */
+.sc-top{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:4px}
+.sc-heading{font-size:13px;font-weight:600;color:var(--text2)}
+.sc-desc{font-size:11px;color:var(--text3);margin-bottom:18px}
+.sc-limit-box{text-align:right}
+.sc-limit-lbl{font-size:11px;color:var(--text2)}
+.sc-limit-val{font-size:20px;font-weight:700}
+.sc-main{display:flex;justify-content:space-between;align-items:flex-end;margin-bottom:14px}
+.sc-amount{font-size:28px;font-weight:700;letter-spacing:-.5px}
+.sc-amount-sub{font-size:12px;color:var(--text2);margin-top:3px}
+.sc-pct-box{text-align:right}
+.sc-pct-num{font-size:24px;font-weight:700;letter-spacing:-.4px}
+.sc-pct-used{font-size:12px;color:var(--text2);margin-top:2px}
+.sc-meta{display:flex;gap:16px;font-size:12px;color:var(--text2);margin-bottom:12px}
+.sc-track{background:var(--ring-bg);border-radius:5px;height:8px;overflow:hidden}
+.sc-fill{height:100%;border-radius:5px;transition:width .5s ease}
+.sc-foot{display:flex;justify-content:space-between;align-items:center;margin-top:8px;font-size:12px;color:var(--text3)}
+
+/* ═══════════════════════════
+   ANALYTICS TAB
+═══════════════════════════ */
+.ac{background:var(--surface);border-radius:12px;border:1px solid var(--border);padding:16px;box-shadow:var(--shadow)}
+.ac-lbl{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);margin-bottom:4px}
+.ac-val{font-size:22px;font-weight:700;letter-spacing:-.3px}
+.ac-sub{font-size:11px;color:var(--text3);margin-top:3px}
+.prog-lbl{display:flex;justify-content:space-between;font-size:11px;color:var(--text2);margin:10px 0 5px}
+.prog-t{background:var(--ring-bg);border-radius:4px;height:6px;overflow:hidden}
+.prog-f{height:100%;border-radius:4px;transition:width .5s}
+.chart-wrap{position:relative;height:200px}
+.chart-lg{height:240px}
+.chdr{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.ct{font-size:15px;font-weight:600}
+select.pick{background:var(--surf2);color:var(--text);border:none;border-radius:7px;padding:4px 9px;font-size:12px;cursor:pointer}
+.req-row{display:flex;justify-content:space-between;align-items:center;padding:9px 0;border-bottom:1px solid var(--border)}
+.req-row:last-child{border:none}
+.rl{font-size:13px;color:var(--text2)}.rv{font-size:13px;font-weight:500}
+.mtag{background:rgba(0,113,227,.1);color:var(--blue);padding:2px 9px;border-radius:20px;font-size:11px;font-weight:600}
+
+/* Table */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{text-align:left;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);padding:7px 12px;border-bottom:1px solid var(--border)}
+.tbl td{padding:10px 12px;font-size:13px;border-bottom:1px solid var(--border)}
+.tbl tr:last-child td{border:none}
+.tbl tr:hover td{background:var(--surf2)}
+
+/* Colors */
+.cbl{color:var(--blue)}.cgr{color:var(--green)}.cor{color:var(--orange)}.crd{color:var(--red)}
+.bgbl{background:var(--blue)}.bggr{background:var(--green)}.bgor{background:var(--orange)}.bgrd{background:var(--red)}
+
+.empty{text-align:center;padding:32px;color:var(--text3);font-size:13px}
+.loading{text-align:center;padding:32px;color:var(--text3);font-size:13px}
+
+/* ── Settings form ──────────── */
+.field-label{display:block;font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.4px;color:var(--text2);margin-bottom:5px}
+.field-input{
+  width:100%;padding:9px 12px;border-radius:9px;font-size:14px;
+  background:var(--surf2);border:1px solid var(--border);color:var(--text);
+  outline:none;transition:.14s;
+}
+.field-input:focus{border-color:var(--blue);background:var(--surface)}
+.save-btn{
+  padding:9px 20px;border-radius:9px;font-size:14px;font-weight:600;
+  background:var(--blue);color:#fff;border:none;cursor:pointer;transition:.14s;
+}
+.save-btn:hover{opacity:.85}
+.clear-btn{
+  padding:9px 16px;border-radius:9px;font-size:14px;font-weight:500;
+  background:var(--surf2);color:var(--text);border:none;cursor:pointer;transition:.14s;
+}
+.clear-btn:hover{opacity:.75}
+</style>
+</head>
+<body>
+
+<!-- top bar -->
+<div class="topbar">
+  <div class="brand">
+    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+    Claude Usage <span class="pro">Pro</span>
+  </div>
+  <div class="tabs">
+    <button class="tab-btn on" onclick="go(this,'limits')">Plan Limits</button>
+    <button class="tab-btn"   onclick="go(this,'analytics')">Analytics</button>
+    <button class="tab-btn"   onclick="go(this,'daily')">Daily</button>
+    <button class="tab-btn"   onclick="go(this,'models')">Models</button>
+    <button class="tab-btn"   onclick="go(this,'settings')">⚙ Settings</button>
+  </div>
+  <div class="topbar-right">
+    <div style="display:flex;align-items:center;gap:5px"><div class="ldot"></div><span class="ts" id="ts">–</span></div>
+    <button class="xbtn" onclick="doExport()">Export CSV</button>
+  </div>
+</div>
+
+<div class="page">
+
+<!-- ═══════════ PLAN LIMITS ═══════════ -->
+<div class="pane on" id="pane-limits">
+
+  <div class="sec-hdr">
+    <div>
+      <div class="sec-title">Plan usage limits</div>
+      <div class="sec-sub" id="lim-ts">Last updated: just now</div>
+    </div>
+  </div>
+
+  <!-- Row 1 — Session + Weekly (big vertical ring cards) -->
+  <div class="g2 mb14">
+
+    <!-- Current session -->
+    <div class="card">
+      <div class="lc-title">Current session</div>
+      <div class="ring-area">
+        <div class="rw" style="width:134px;height:134px">
+          <svg width="134" height="134" viewBox="0 0 134 134">
+            <circle class="ring-track" cx="67" cy="67" r="56" stroke-width="10"/>
+            <circle class="ring-fill" id="ring-sess" cx="67" cy="67" r="56" stroke-width="10"
+              transform="rotate(-90 67 67)"
+              style="stroke:var(--blue);stroke-dasharray:351.86;stroke-dashoffset:351.86"/>
+          </svg>
+          <div class="ring-inner">
+            <div class="ri-pct cbl" id="sess-rpct">0%</div>
+            <div class="ri-used">used</div>
+          </div>
+        </div>
+      </div>
+      <div class="lc-footer">
+        <div class="lc-resets">Resets in <span id="sess-resets">–</span></div>
+        <div class="lc-pct-row">
+          <span class="lc-big-pct cbl" id="sess-bpct">0%</span>
+          <span class="lc-used-lbl">used</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Weekly limits -->
+    <div class="card">
+      <div class="lc-title">Weekly limits</div>
+      <a class="lc-learn" href="#" onclick="return false">Learn more about usage limits</a>
+      <div class="ring-area">
+        <div class="rw" style="width:134px;height:134px">
+          <svg width="134" height="134" viewBox="0 0 134 134">
+            <circle class="ring-track" cx="67" cy="67" r="56" stroke-width="10"/>
+            <circle class="ring-fill" id="ring-week" cx="67" cy="67" r="56" stroke-width="10"
+              transform="rotate(-90 67 67)"
+              style="stroke:var(--orange);stroke-dasharray:351.86;stroke-dashoffset:351.86"/>
+          </svg>
+          <div class="ring-inner">
+            <div class="ri-pct cor" id="week-rpct">0%</div>
+            <div class="ri-used">used</div>
+          </div>
+        </div>
+      </div>
+      <div class="lc-footer">
+        <div class="lc-meta">All models</div>
+        <div class="lc-resets" style="margin-top:4px">Resets <span id="week-resets">–</span></div>
+        <div class="lc-pct-row" style="margin-top:6px">
+          <span class="lc-big-pct cor" id="week-bpct">0%</span>
+          <span class="lc-used-lbl">used</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Row 2 — Claude Design + Additional features -->
+  <div class="g2 mb14">
+
+    <!-- Claude Design -->
+    <div class="card card-p16">
+      <div class="fc-title">Claude Design</div>
+      <div class="fc-body">
+        <div class="rw-sm" style="width:72px;height:72px">
+          <svg width="72" height="72" viewBox="0 0 72 72">
+            <circle class="ring-track" cx="36" cy="36" r="28" stroke-width="7"/>
+            <circle class="ring-fill" id="ring-design" cx="36" cy="36" r="28" stroke-width="7"
+              transform="rotate(-90 36 36)"
+              style="stroke:var(--text3);stroke-dasharray:175.93;stroke-dashoffset:0"/>
+          </svg>
+          <div class="ring-inner"><div class="ri-pct-sm" style="color:var(--text3)" id="design-rpct">0%</div></div>
+        </div>
+        <div class="fc-info">
+          <div class="fc-pct" style="color:var(--text3)">0%</div>
+          <div class="fc-used">used</div>
+          <div class="fc-note">You haven't used Claude Design yet</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Additional features -->
+    <div class="card card-p16">
+      <div class="fc-title">Additional features</div>
+      <div class="rt-row">
+        <span class="rt-label">Daily included routine runs</span>
+        <span class="rt-count" id="rt-count">0 / 5</span>
+      </div>
+      <div class="rt-empty" id="rt-empty">You haven't run any routines yet</div>
+    </div>
+  </div>
+
+  <!-- Row 3 — Extra usage / monthly spend -->
+  <div class="card mb14">
+    <div class="sc-top">
+      <div>
+        <div class="sc-heading">Extra usage</div>
+        <div class="sc-desc">Turn on extra usage to keep using Claude if you hit a limit.</div>
+      </div>
+      <div class="sc-limit-box">
+        <div class="sc-limit-lbl">Monthly spend limit</div>
+        <div class="sc-limit-val" id="sc-budget">$20</div>
+      </div>
+    </div>
+    <div class="sc-main">
+      <div>
+        <div class="sc-amount" id="sc-amount">$0.00</div>
+        <div class="sc-amount-sub">spent</div>
+      </div>
+      <div class="sc-pct-box">
+        <div class="sc-pct-num" id="sc-pct">0%</div>
+        <div class="sc-pct-used">used</div>
+      </div>
+    </div>
+    <div class="sc-meta">
+      <span id="sc-resets">Resets –</span>
+      <span id="sc-status" style="color:var(--green)">Within budget</span>
+    </div>
+    <div class="sc-track"><div class="sc-fill bggr" id="sc-bar" style="width:0%"></div></div>
+    <div class="sc-foot">
+      <span id="sc-bar-lbl">$0 of $20</span>
+      <span id="sc-over"></span>
+    </div>
+  </div>
+
+</div><!-- /pane-limits -->
+
+
+<!-- ═══════════ ANALYTICS ═══════════ -->
+<div class="pane" id="pane-analytics">
+  <div class="sec-hdr"><div class="sec-title">Analytics</div></div>
+  <div class="g4 mb14">
+    <div class="ac"><div class="ac-lbl">Requests</div><div class="ac-val" id="a-tot">–</div><div class="ac-sub">all time</div></div>
+    <div class="ac"><div class="ac-lbl">Month Spend</div><div class="ac-val cgr" id="a-mc">–</div><div class="ac-sub">this month</div></div>
+    <div class="ac"><div class="ac-lbl">Today Tokens</div><div class="ac-val cbl" id="a-dt">–</div><div class="ac-sub" id="a-dp">–</div></div>
+    <div class="ac"><div class="ac-lbl">Est. Monthly</div><div class="ac-val" id="a-est">–</div><div class="ac-sub">projected</div></div>
+  </div>
+  <div class="g2 mb14">
+    <div class="card">
+      <div class="ac-lbl">Daily Token Usage</div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin:6px 0 10px">
+        <span style="font-size:22px;font-weight:700" id="a-du">–</span>
+        <span style="font-size:12px;color:var(--text2)" id="a-dl">/ –</span>
+      </div>
+      <div class="prog-lbl"><span>Used today</span><span id="a-dpc">0%</span></div>
+      <div class="prog-t"><div class="prog-f bgbl" id="a-db" style="width:0%"></div></div>
+    </div>
+    <div class="card">
+      <div class="ac-lbl">Monthly Token Usage</div>
+      <div style="display:flex;align-items:baseline;gap:6px;margin:6px 0 10px">
+        <span style="font-size:22px;font-weight:700" id="a-mu">–</span>
+        <span style="font-size:12px;color:var(--text2)" id="a-ml">/ –</span>
+      </div>
+      <div class="prog-lbl"><span>Used this month</span><span id="a-mpc">0%</span></div>
+      <div class="prog-t"><div class="prog-f bggr" id="a-mb" style="width:0%"></div></div>
+    </div>
+  </div>
+  <div class="g2 mb14">
+    <div class="card">
+      <div class="chdr">
+        <div class="ct">Last 7 Days</div>
+        <select class="pick" id="metric-pick" onchange="renderWeek()">
+          <option value="tokens">Tokens</option>
+          <option value="cost">Cost ($)</option>
+          <option value="requests">Requests</option>
+        </select>
+      </div>
+      <div class="chart-wrap"><canvas id="weekChart"></canvas></div>
+    </div>
+    <div class="card">
+      <div class="chdr"><div class="ct">Last Request</div><span class="mtag" id="cur-model">–</span></div>
+      <div id="cur-body"><div class="loading">Loading…</div></div>
+    </div>
+  </div>
+</div>
+
+
+<!-- ═══════════ DAILY ═══════════ -->
+<div class="pane" id="pane-daily">
+  <div class="sec-hdr">
+    <div class="sec-title">Daily Statistics</div>
+    <select class="pick" id="days-pick" onchange="loadDaily()">
+      <option value="7">Last 7 days</option>
+      <option value="30" selected>Last 30 days</option>
+      <option value="90">Last 90 days</option>
+    </select>
+  </div>
+  <div class="card mb14"><div class="chart-wrap chart-lg"><canvas id="dailyChart"></canvas></div></div>
+  <div class="card">
+    <table class="tbl">
+      <thead><tr><th>Date</th><th>Requests</th><th>Tokens</th><th>Cost</th></tr></thead>
+      <tbody id="daily-body"><tr><td colspan="4"><div class="loading">Loading…</div></td></tr></tbody>
+    </table>
+  </div>
+</div>
+
+
+<!-- ═══════════ MODELS ═══════════ -->
+<div class="pane" id="pane-models">
+  <div class="sec-hdr"><div class="sec-title">Model Breakdown — This Month</div></div>
+  <div class="g3" id="model-grid"><div class="loading">Loading…</div></div>
+</div>
+
+
+<!-- ═══════════ SETTINGS (Manual Override) ═══════════ -->
+<div class="pane" id="pane-settings">
+  <div class="sec-hdr">
+    <div>
+      <div class="sec-title">Settings</div>
+      <div class="sec-sub">Session % and Weekly % are synced automatically from Claude every 2 minutes. You can override spend, design %, and routine counts manually below.</div>
+    </div>
+  </div>
+
+  <div class="card mb14">
+    <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:16px">Current Usage <span style="font-weight:400;color:var(--green)">(auto-synced from Claude)</span></div>
+
+    <div class="g2" style="margin-bottom:0">
+      <div>
+        <label class="field-label">Current Session %</label>
+        <input class="field-input" id="ov-session" type="number" min="0" max="200" step="0.1" placeholder="e.g. 59">
+      </div>
+      <div>
+        <label class="field-label">Weekly Limit %</label>
+        <input class="field-input" id="ov-weekly" type="number" min="0" max="200" step="0.1" placeholder="e.g. 56">
+      </div>
+      <div>
+        <label class="field-label">Claude Design %</label>
+        <input class="field-input" id="ov-design" type="number" min="0" max="200" step="0.1" placeholder="e.g. 0">
+      </div>
+      <div>
+        <label class="field-label">Daily Routine Runs</label>
+        <input class="field-input" id="ov-routine" type="number" min="0" max="5" step="1" placeholder="e.g. 0">
+      </div>
+      <div>
+        <label class="field-label">Extra Spend ($)</label>
+        <input class="field-input" id="ov-spend" type="number" min="0" step="0.01" placeholder="e.g. 20.14">
+      </div>
+      <div>
+        <label class="field-label">Monthly Budget ($)</label>
+        <input class="field-input" id="ov-budget" type="number" min="0" step="1" placeholder="e.g. 20">
+      </div>
+    </div>
+
+    <div style="display:flex;align-items:center;gap:10px;margin-top:20px">
+      <button class="save-btn" onclick="saveOverride()">Save &amp; Apply</button>
+      <button class="clear-btn" onclick="clearOverride()">Clear Overrides</button>
+      <span id="save-status" style="font-size:12px;color:var(--green)"></span>
+    </div>
+  </div>
+
+  <div class="card">
+    <div style="font-size:13px;font-weight:600;color:var(--text2);margin-bottom:10px">Last saved values</div>
+    <pre id="ov-json" style="font-size:12px;color:var(--text2);white-space:pre-wrap;word-break:break-all">Loading…</pre>
+  </div>
+</div>
+
+</div><!-- /page -->
+
+<div id="toast" style="position:fixed;bottom:20px;right:20px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 16px;font-size:13px;box-shadow:0 8px 24px rgba(0,0,0,.15);transform:translateY(80px);opacity:0;transition:.28s ease;z-index:999"></div>
+
+<script>
+// ── Helpers ──────────────────────────────────────────
+function fTok(n){if(n>=1e6)return(n/1e6).toFixed(2)+'M';if(n>=1e3)return(n/1e3).toFixed(1)+'K';return String(n)}
+function fCost(n){if(!n)return'$0.00';if(n<0.0001)return'$'+(n*1e6).toFixed(1)+'µ';if(n<0.01)return'$'+n.toFixed(5);return'$'+n.toFixed(4)}
+function fDate(s){return new Date(s+'T00:00:00').toLocaleDateString('en-US',{month:'short',day:'numeric'})}
+function fDT(s){return new Date(s).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',minute:'2-digit'})}
+function set(id,v){const e=document.getElementById(id);if(e)e.textContent=v}
+function pctColor(p){return p>=75?'var(--red)':p>=50?'var(--orange)':'var(--green)'}
+function pctBg(p){return p>=75?'bgrd':p>=50?'bgor':'bggr'}
+// r=56 → circ=351.86 ; r=28 → circ=175.93
+function ring(id,pct,circ){
+  const el=document.getElementById(id);if(!el)return;
+  el.style.strokeDashoffset=circ*(1-Math.min(pct,100)/100);
+  el.style.stroke=pctColor(pct);
+}
+function toast(msg){const t=document.getElementById('toast');t.textContent=msg;t.style.transform='translateY(0)';t.style.opacity='1';setTimeout(()=>{t.style.transform='translateY(80px)';t.style.opacity='0'},2800)}
+
+// ── Tab switching ─────────────────────────────────────
+function go(btn,id){
+  document.querySelectorAll('.pane').forEach(p=>p.classList.remove('on'));
+  document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('on'));
+  document.getElementById('pane-'+id).classList.add('on');
+  btn.classList.add('on');
+  if(id==='daily')    loadDaily();
+  if(id==='models')   loadModels();
+  if(id==='analytics')loadAnalytics();
+  if(id==='settings') loadSettingsForm();
+}
+
+// ── PLAN LIMITS ───────────────────────────────────────
+async function loadLimits(){
+  const d=await fetch('/api/limits').then(r=>r.json());
+
+  // Session
+  const sp=d.session.raw;
+  const sCol=pctColor(sp);
+  ring('ring-sess',sp,351.86);
+  const sLabel=sp<1?sp.toFixed(2)+'%':sp.toFixed(1)+'%';
+  set('sess-rpct',sLabel);document.getElementById('sess-rpct').style.color=sCol;
+  set('sess-bpct',sLabel);document.getElementById('sess-bpct').style.color=sCol;
+  set('sess-resets',d.session.resetsLabel);
+
+  // Weekly
+  const wp=d.weekly.raw;
+  const wCol=pctColor(wp);
+  ring('ring-week',wp,351.86);
+  const wLabel=wp<1?wp.toFixed(2)+'%':wp.toFixed(1)+'%';
+  set('week-rpct',wLabel);document.getElementById('week-rpct').style.color=wCol;
+  set('week-bpct',wLabel);document.getElementById('week-bpct').style.color=wCol;
+  set('week-resets',d.weekly.resetsOn);
+
+  // Claude Design
+  const dp2=d.designPct||0;
+  set('design-rpct',dp2.toFixed(0)+'%');
+
+  // Routine runs
+  set('rt-count',d.routineRuns.used+' / '+d.routineRuns.limit);
+  set('rt-empty',d.routineRuns.used===0?"You haven't run any routines yet":"");
+
+  // Monthly spend
+  const ms=d.monthlySpend;
+  const spendPct=ms.percentage;
+  const spendCol=pctColor(spendPct);
+  set('sc-budget','$'+ms.budget.toFixed(0));
+  set('sc-amount','$'+ms.spent.toFixed(4));
+  const spLabel=spendPct<1?spendPct.toFixed(2)+'%':spendPct.toFixed(1)+'%';
+  set('sc-pct',spLabel);
+  document.getElementById('sc-pct').style.color=spendCol;
+  set('sc-resets','Resets '+ms.resetsOn);
+  set('sc-status',ms.isOver?'⚠ Over budget':'Within budget');
+  document.getElementById('sc-status').style.color=ms.isOver?'var(--red)':'var(--green)';
+  const bar=document.getElementById('sc-bar');
+  bar.style.width=ms.cappedPct+'%';bar.className='sc-fill '+(ms.isOver?'bgrd':'bggr');
+  set('sc-bar-lbl','$'+ms.spent.toFixed(4)+' of $'+ms.budget.toFixed(0));
+  set('sc-over',ms.isOver?'101% → extra charges apply':'');
+
+  // Timestamp & live sync indicator
+  const now=new Date();
+  const live=d.liveSync;
+  const syncedAt=d.syncedAt?new Date(d.syncedAt).toLocaleTimeString():'–';
+  set('lim-ts', live ? '🟢 Live sync · ' + syncedAt : '⚠ Manual values · ' + now.toLocaleTimeString());
+  set('ts',now.toLocaleTimeString());
+}
+
+// ── ANALYTICS ─────────────────────────────────────────
+let weekInst=null,weekData=[];
+async function loadAnalytics(){
+  const[acc,cur,wk]=await Promise.all([
+    fetch('/api/account').then(r=>r.json()),
+    fetch('/api/current').then(r=>r.json()),
+    fetch('/api/daily?days=7').then(r=>r.json()),
+  ]);
+  set('a-tot',acc.totalRecords.toLocaleString());
+  set('a-mc','$'+acc.monthlyCostUsd.toFixed(4));
+  set('a-dt',fTok(acc.dailyTokenUsed));
+  set('a-dp',acc.dailyPercentage.toFixed(1)+'% of daily limit');
+  set('a-est','$'+acc.estimatedMonthlySpend.toFixed(4));
+  const dp=Math.min(acc.dailyPercentage,100);
+  set('a-du',fTok(acc.dailyTokenUsed));set('a-dl','/ '+fTok(acc.dailyTokenLimit)+' limit');
+  set('a-dpc',dp.toFixed(1)+'%');
+  const db=document.getElementById('a-db');db.style.width=dp+'%';db.className='prog-f '+(dp>=80?'bgor':'bgbl');
+  const mp=Math.min(acc.monthlyPercentage,100);
+  set('a-mu',fTok(acc.monthlyTokenUsed));set('a-ml','/ '+fTok(acc.monthlyTokenLimit)+' limit');
+  set('a-mpc',mp.toFixed(1)+'%');
+  const mb=document.getElementById('a-mb');mb.style.width=mp+'%';mb.className='prog-f '+(mp>=80?'bgor':'bggr');
+  if(cur){
+    set('cur-model',cur.model);
+    document.getElementById('cur-body').innerHTML=`
+      <div class="req-row"><span class="rl">Input Tokens</span><span class="rv cbl">${cur.inputTokens.toLocaleString()}</span></div>
+      <div class="req-row"><span class="rl">Output Tokens</span><span class="rv cbl">${cur.outputTokens.toLocaleString()}</span></div>
+      <div class="req-row"><span class="rl">Total Tokens</span><span class="rv">${cur.totalTokens.toLocaleString()}</span></div>
+      <div class="req-row"><span class="rl">Cost</span><span class="rv cgr">${fCost(cur.costUsd)}</span></div>
+      <div class="req-row"><span class="rl">Time</span><span class="rv">${fDT(cur.timestamp)}</span></div>
+      <div class="req-row"><span class="rl">User</span><span class="rv">${cur.userId}</span></div>`;
+  }else{document.getElementById('cur-body').innerHTML='<div class="empty">No usage data yet</div>'}
+  weekData=[...wk].reverse();renderWeek();
+}
+function renderWeek(){
+  const m=document.getElementById('metric-pick').value;
+  const labels=weekData.map(d=>fDate(d.date));
+  const vals=weekData.map(d=>m==='tokens'?d.totalTokens:m==='cost'?d.totalCost:d.requestCount);
+  const cols={tokens:'#0071e3',cost:'#34c759',requests:'#af52de'};const c=cols[m];
+  const ctx=document.getElementById('weekChart').getContext('2d');
+  if(weekInst)weekInst.destroy();
+  weekInst=new Chart(ctx,{type:'bar',data:{labels,datasets:[{data:vals,backgroundColor:c+'2a',borderColor:c,borderWidth:1.5,borderRadius:6}]},
+    options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},
+      scales:{x:{grid:{display:false},ticks:{font:{size:11},color:'#888'},border:{display:false}},
+        y:{grid:{color:'rgba(128,128,128,.1)'},border:{display:false},ticks:{font:{size:11},color:'#888',callback:v=>m==='cost'?'$'+v.toFixed(3):fTok(v)}}}}});
+}
+
+// ── DAILY ─────────────────────────────────────────────
+let dailyInst=null;
+async function loadDaily(){
+  const days=document.getElementById('days-pick').value;
+  const data=await fetch('/api/daily?days='+days).then(r=>r.json());
+  const tb=document.getElementById('daily-body');
+  if(!data.length){tb.innerHTML='<tr><td colspan="4"><div class="empty">No data yet</div></td></tr>';return}
+  tb.innerHTML=data.map(r=>`<tr><td>${fDate(r.date)}</td><td>${r.requestCount}</td><td class="cbl">${fTok(r.totalTokens)}</td><td class="cgr">${fCost(r.totalCost)}</td></tr>`).join('');
+  const rev=[...data].reverse();
+  const ctx=document.getElementById('dailyChart').getContext('2d');
+  if(dailyInst)dailyInst.destroy();
+  dailyInst=new Chart(ctx,{type:'line',
+    data:{labels:rev.map(d=>fDate(d.date)),datasets:[
+      {label:'Tokens',data:rev.map(d=>d.totalTokens),borderColor:'#0071e3',backgroundColor:'rgba(0,113,227,.08)',borderWidth:2,fill:true,tension:.4,pointRadius:3,yAxisID:'y'},
+      {label:'Cost ($)',data:rev.map(d=>d.totalCost),borderColor:'#34c759',backgroundColor:'transparent',borderWidth:2,fill:false,tension:.4,pointRadius:3,yAxisID:'y2'}]},
+    options:{responsive:true,maintainAspectRatio:false,interaction:{mode:'index',intersect:false},
+      plugins:{legend:{labels:{font:{size:12},color:'#888'}}},
+      scales:{x:{grid:{display:false},border:{display:false},ticks:{font:{size:11},color:'#888',maxTicksLimit:9}},
+        y:{grid:{color:'rgba(128,128,128,.1)'},border:{display:false},ticks:{font:{size:11},color:'#888',callback:v=>fTok(v)}},
+        y2:{position:'right',grid:{display:false},border:{display:false},ticks:{font:{size:11},color:'rgba(52,199,89,.8)',callback:v=>'$'+v.toFixed(3)}}}}});
+}
+
+// ── MODELS ────────────────────────────────────────────
+async function loadModels(){
+  const data=await fetch('/api/models').then(r=>r.json());
+  const g=document.getElementById('model-grid');
+  if(!data.length){g.innerHTML='<div class="empty">No model data this month</div>';return}
+  const max=Math.max(...data.map(m=>m.tokens));
+  g.innerHTML=data.map(m=>`
+    <div class="ac">
+      <div class="ac-lbl">${m.model.replace('claude-','').replace('-latest','')}</div>
+      <div class="ac-val cbl">${fTok(m.tokens)}</div>
+      <div class="ac-sub">${m.requests} request${m.requests!==1?'s':''}</div>
+      <div style="margin:10px 0 4px"><div class="prog-t"><div class="prog-f bgbl" style="width:${(m.tokens/max*100).toFixed(0)}%"></div></div></div>
+      <div style="font-size:13px;font-weight:600;color:var(--green)">${fCost(m.cost)}</div>
+    </div>`).join('');
+}
+
+function doExport(){window.location.href='/api/export';toast('Downloading CSV…')}
+
+// ── Settings ──────────────────────────────────────────
+async function loadSettingsForm(){
+  const d=await fetch('/api/override').then(r=>r.json());
+  if(d.sessionPct!==undefined)   document.getElementById('ov-session').value=d.sessionPct;
+  if(d.weeklyPct!==undefined)    document.getElementById('ov-weekly').value=d.weeklyPct;
+  if(d.designPct!==undefined)    document.getElementById('ov-design').value=d.designPct;
+  if(d.routineRuns!==undefined)  document.getElementById('ov-routine').value=d.routineRuns;
+  if(d.spendAmount!==undefined)  document.getElementById('ov-spend').value=d.spendAmount;
+  if(d.monthlyBudget!==undefined)document.getElementById('ov-budget').value=d.monthlyBudget;
+  document.getElementById('ov-json').textContent=Object.keys(d).length?JSON.stringify(d,null,2):'No overrides saved yet.';
+}
+
+async function saveOverride(){
+  const body={
+    sessionPct:    parseFloat(document.getElementById('ov-session').value)||null,
+    weeklyPct:     parseFloat(document.getElementById('ov-weekly').value)||null,
+    designPct:     parseFloat(document.getElementById('ov-design').value)||null,
+    routineRuns:   parseInt(document.getElementById('ov-routine').value)||null,
+    spendAmount:   parseFloat(document.getElementById('ov-spend').value)||null,
+    monthlyBudget: parseFloat(document.getElementById('ov-budget').value)||null,
+  };
+  // Remove null entries
+  Object.keys(body).forEach(k=>body[k]==null && delete body[k]);
+  // Record sync status for the auto-watcher
+  try{const st=await fetch('/api/sync-status').then(r=>r.json());if(st.buddyTokens)body._tokensAtManualSet=st.buddyTokens;}catch(e){}
+  const res=await fetch('/api/override',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const d=await res.json();
+  document.getElementById('ov-json').textContent=JSON.stringify(d.data,null,2);
+  const s=document.getElementById('save-status');
+  s.textContent='✓ Saved';setTimeout(()=>s.textContent='',2000);
+  toast('Usage updated — Plan Limits refreshed');
+  await loadLimits();
+}
+
+async function clearOverride(){
+  await fetch('/api/override',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}' });
+  // Write empty override
+  const res=await fetch('/api/override',{method:'POST',headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({sessionPct:null,weeklyPct:null,designPct:null,routineRuns:null,spendAmount:null,monthlyBudget:null})});
+  document.getElementById('ov-session').value='';
+  document.getElementById('ov-weekly').value='';
+  document.getElementById('ov-design').value='';
+  document.getElementById('ov-routine').value='';
+  document.getElementById('ov-spend').value='';
+  document.getElementById('ov-budget').value='';
+  document.getElementById('ov-json').textContent='Cleared.';
+  toast('Overrides cleared');
+  await loadLimits();
+}
+
+// ── Refresh loop ──────────────────────────────────────
+async function refresh(){
+  try{
+    await loadLimits();
+    if(document.getElementById('pane-analytics').classList.contains('on')) await loadAnalytics();
+  }catch(e){console.error(e)}
+}
+refresh();
+setInterval(refresh,10000);
+</script>
+</body>
+</html>
